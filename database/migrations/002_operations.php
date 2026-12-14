@@ -1,0 +1,18 @@
+<?php
+if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
+$p=Database::connect();
+$p->exec("ALTER TABLE reservations MODIFY status ENUM('pending','confirmed','seated','completed','no-show','declined','cancelled','expired') NOT NULL DEFAULT 'pending'");
+foreach(['dining_minutes INT NOT NULL DEFAULT 75','buffer_minutes INT NOT NULL DEFAULT 15','occupancy_end DATETIME NULL','seated_at DATETIME NULL','completed_at DATETIME NULL','guest_phone VARCHAR(30) NULL'] as $def)addColumn($p,'reservations',$def);
+$p->exec('UPDATE reservations SET occupancy_end=TIMESTAMPADD(MINUTE,dining_minutes+buffer_minutes,TIMESTAMP(res_date,res_time)) WHERE occupancy_end IS NULL');
+foreach(['INSERT'=>'reservation_active_insert','UPDATE'=>'reservation_active_update'] as $event=>$trigger){$p->exec("DROP TRIGGER IF EXISTS $trigger");$p->exec("CREATE TRIGGER $trigger BEFORE $event ON reservations FOR EACH ROW SET NEW.active=CASE WHEN NEW.status IN ('pending','confirmed','seated') THEN 1 ELSE NULL END");}
+$p->exec("CREATE TABLE IF NOT EXISTS restaurant_settings(id INT PRIMARY KEY,settings_json TEXT NOT NULL) ENGINE=InnoDB");
+$defaults=['opening'=>'11:00','closing'=>'23:00','review_open'=>'08:00','review_close'=>'20:00','review_days'=>[1,2,3,4,5,6,7],'slots'=>['11:30','13:00','17:30','19:00','20:30'],'dining_minutes'=>75,'buffer_minutes'=>15,'max_guests'=>10,'lead_minutes'=>60,'review_minutes'=>120,'max_hold_hours'=>24,'minimum_review_minutes'=>15,'cancel_minutes'=>0,'no_show_minutes'=>15,'retention_days'=>365];
+$q=$p->prepare('INSERT IGNORE INTO restaurant_settings VALUES(1,?)');$q->execute([json_encode($defaults)]);
+$p->exec("CREATE TABLE IF NOT EXISTS booking_intents(id CHAR(32) PRIMARY KEY,owner_hash CHAR(64) NOT NULL,fingerprint CHAR(64) NOT NULL,payload TEXT NOT NULL,code_hash VARCHAR(255) NULL,code_expires DATETIME NULL,attempts INT NOT NULL DEFAULT 0,verified TINYINT NOT NULL DEFAULT 0,delivery_accepted TINYINT NOT NULL DEFAULT 0,last_sent DATETIME NULL,expires_at DATETIME NOT NULL,reservation_id INT NULL,created_at DATETIME NOT NULL,FOREIGN KEY(reservation_id) REFERENCES reservations(reservation_id)) ENGINE=InnoDB");
+$p->exec("CREATE TABLE IF NOT EXISTS reservation_activity(id BIGINT AUTO_INCREMENT PRIMARY KEY,reservation_id INT NULL,actor VARCHAR(80) NOT NULL,action VARCHAR(80) NOT NULL,before_json TEXT NULL,after_json TEXT NULL,reason VARCHAR(300) NOT NULL DEFAULT '',created_at DATETIME NOT NULL,KEY(reservation_id,created_at)) ENGINE=InnoDB");
+$p->exec("CREATE TABLE IF NOT EXISTS maintenance_health(id INT PRIMARY KEY,last_started DATETIME NULL,last_success DATETIME NULL,last_error VARCHAR(160) NULL) ENGINE=InnoDB");$p->exec('INSERT IGNORE INTO maintenance_health(id) VALUES(1)');
+foreach(['claim_token CHAR(32) NULL','lease_until DATETIME NULL','next_attempt_at DATETIME NULL','recipient VARCHAR(120) NULL'] as $def)addColumn($p,'notification_log',$def);
+$p->exec('UPDATE notification_log n JOIN reservations r ON r.reservation_id=n.reservation_id SET n.recipient=r.guest_email WHERE n.recipient IS NULL');
+// Report overlaps without deleting or cancelling any historical booking.
+$q=$p->query("SELECT a.reservation_id AS first_booking,b.reservation_id AS second_booking FROM reservations a JOIN reservations b ON a.table_id=b.table_id AND a.reservation_id<b.reservation_id WHERE a.active=1 AND b.active=1 AND TIMESTAMP(a.res_date,a.res_time)<b.occupancy_end AND TIMESTAMP(b.res_date,b.res_time)<a.occupancy_end");
+$conflicts=$q->fetchAll();if($conflicts){foreach($conflicts as $r){$u=$p->prepare('UPDATE reservations SET needs_review=1 WHERE reservation_id IN (?,?)');$u->execute(array_values($r));}echo 'Existing occupancy conflicts flagged: '.count($conflicts)."\n";}

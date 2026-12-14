@@ -1,0 +1,11 @@
+<?php
+require_once base_path('bootstrap/app.php');require_once view_path('components/shared.php');require_once view_path('partials/account-controls.php');require_once view_path('layouts/customer.php');require_once view_path('layouts/admin.php');
+function pageStart(string $title,array $user=['role'=>'guest'],string $active=''):void{if(!empty($GLOBALS['customerLayout'])){customerStart($title,$user,$active);return;}
+ $admin=$user['role']==='admin';$GLOBALS['adminLayout']=$admin;if($admin){adminStart($title,$user,$active);return;}try{$viewer=currentUser();}catch(Throwable){$viewer=null;}$landing=(bool)($GLOBALS['landingPage']??false);
+?><!doctype html><html lang="en"><head><?php documentHead($title);?></head><body class="<?=$admin?'admin-site':'public-site'?>"><a href="#main-content" class="skip-link">Skip to content</a><div id="notice" role="status" aria-live="polite"></div><header class="site-header"><div class="container header-inner"><a class="brand" href="index.php#home">Savoria<span>Good food. Warm welcomes.</span></a><nav class="main-nav" id="publicNav" aria-label="Main navigation"><?php foreach(['home'=>'Home','menu'=>'Menu','reserve'=>'Reserve'] as $id=>$label):?><a href="<?=$landing?'#':'index.php#'?><?=$id?>" data-section-link="<?=$id?>" <?=$id==='home'?'aria-current="location"':''?>><?=$label?></a><?php endforeach;?><?php if($viewer&&$viewer['role']==='customer'):?><a href="my-reservations.php">My reservations</a><?php endif;?></nav><a class="button header-reserve" href="index.php#reserve">Reserve a table</a><?php accountControls($viewer&&$viewer['role']==='customer'?$viewer:null);?><button class="icon-button menu-toggle" aria-label="Open menu" aria-controls="publicNav" aria-expanded="false"><?=icon('menu')?></button></div></header><main id="main-content" tabindex="-1"><?php
+}
+function pageEnd():void{if(!empty($GLOBALS['customerLayout'])){customerEnd();return;}
+ if(!empty($GLOBALS['adminLayout'])){adminEnd();return;}
+ else{ $settings=$GLOBALS['publicSettings']??(new SettingsRepository(Database::connect()))->all();require_once view_path('partials/marketing-footer.php');echo '</main>';marketingFooter($settings,currentUser()); ?><?php }
+ echo '<script src="assets/js/manage.js" defer></script></body></html>';
+}

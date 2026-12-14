@@ -1,0 +1,9 @@
+# Compatibility for hosts whose document root cannot be changed to public/.
+# Preferred deployment: point the virtual host directly at public/.
+Options -Indexes
+RewriteEngine On
+RewriteRule (^|/)\. - [F,END]
+RewriteRule ^(app|bootstrap|config|database|docs|resources|routes|scripts|tests|storage|public)(/|$) - [F,END,NC]
+RewriteRule ^assets/(.+\.(css|js|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|otf|txt))$ public/assets/$1 [END,NC]
+RewriteRule ^assets/ - [F,END]
+RewriteRule ^ public/index.php [END]

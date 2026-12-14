@@ -1,0 +1,12 @@
+/* Scoped to shared UI alerts: SweetAlert owns the container positioning and icon geometry. */
+.swal2-popup.savoria-toast,.swal2-popup.savoria-confirm{font-family:var(--font-body);border:1px solid var(--line);border-radius:var(--radius-card)}
+.swal2-popup.savoria-toast{padding:14px 16px;box-shadow:0 4px 18px #2a211c14;gap:0 10px;max-width:calc(100vw - 32px)}
+.savoria-toast .swal2-title{font-family:var(--font-body);font-size:14px;font-weight:500;line-height:1.5;letter-spacing:normal;text-align:left;margin:0;padding:0;min-width:0;overflow-wrap:anywhere}
+.savoria-toast .swal2-icon{flex-shrink:0}
+.savoria-toast .swal2-timer-progress-bar{background:var(--line-strong)}
+.savoria-confirm .swal2-title{font-family:var(--font-heading);font-size:28px;line-height:1.2;font-weight:500;letter-spacing:-.025em}
+.savoria-confirm .swal2-html-container{font-size:15px;line-height:1.6;overflow-wrap:anywhere}
+.savoria-confirm .swal2-actions{gap:8px}
+.savoria-confirm .swal2-actions button{font-family:var(--font-body);border-radius:var(--radius-button)}
+.savoria-confirm .swal2-input-label{display:block}
+@media(prefers-reduced-motion:reduce){.savoria-toast,.savoria-confirm{animation:none!important}.savoria-toast .swal2-icon *{animation:none!important}}

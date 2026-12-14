@@ -1,0 +1,39 @@
+<?php
+final class RestaurantManagementService {
+ private ManagementRepository $records;
+ public function __construct(private GuestRepository $repo){$this->records=new ManagementRepository($repo);}
+ public function save(string $action,array $data,array $files=[]):void{
+  $id=(int)($data['id']??0);if($id<0)throw new InvalidArgumentException('Invalid record.');
+  $cleanup='';$p=$this->repo->pdo;$p->beginTransaction();try{$this->repo->lock();
+   if($action==='save-table'){$label=trim((string)($data['label']??''));$area=(string)($data['area']??'');$seats=filter_var($data['seats']??null,FILTER_VALIDATE_INT);if($label===''||mb_strlen($label)>10||!in_array($area,['Garden','Window','Main Hall','Private Room'],true)||!$seats||$seats<1||$seats>10)throw new InvalidArgumentException('Check table label, area, and seats.');if($this->repo->query('SELECT table_id FROM dining_tables WHERE label=? AND table_id<>?',[$label,$id])->fetchColumn())throw new InvalidArgumentException('That table label is already in use. Choose a unique label.');$shape=in_array($data['shape']??'',['round','square','rect'],true)?$data['shape']:null;$this->records->table($id,[$label,$area,$seats,isset($data['is_active'])?1:0],$shape);}
+   elseif($action==='save-layout'){$layout=json_decode((string)($data['layout']??''),true);if(!is_array($layout)||!$layout)throw new InvalidArgumentException('Nothing to save: move at least one table first.');foreach($layout as $tableId=>$pos){$x=filter_var($pos['x']??null,FILTER_VALIDATE_FLOAT);$y=filter_var($pos['y']??null,FILTER_VALIDATE_FLOAT);if(!is_numeric($tableId)||$x===false||$y===false)throw new InvalidArgumentException('Invalid table position.');$this->records->position((int)$tableId,max(1,min(99,$x)),max(1,min(99,$y)));}}
+   elseif($action==='reset-layout'){$this->records->resetPositions();}
+   elseif($action==='save-theme'){$values=[];foreach(['name'=>60,'blurb'=>160,'setup'=>400,'accent'=>7] as $key=>$limit){$v=trim((string)($data[$key]??''));if($v===''||mb_strlen($v)>$limit)throw new InvalidArgumentException("Check $key (up to $limit characters).");$values[]=$v;}if(!preg_match('/^#[0-9a-fA-F]{6}$/D',$values[3]))throw new InvalidArgumentException('Choose a valid color.');$values[]=isset($data['is_active'])?1:0;$this->records->theme($id,$values);}
+   elseif($action==='save-category'){$name=trim((string)($data['name']??''));if($name===''||mb_strlen($name)>80)throw new InvalidArgumentException('Category name is required (up to 80 characters).');$sort=filter_var($data['sort_order']??0,FILTER_VALIDATE_INT);if($sort===false||$sort<0||$sort>999)throw new InvalidArgumentException('Display order must be a number from 0 to 999.');if($this->repo->query('SELECT id FROM menu_categories WHERE name=? AND id<>?',[$name,$id])->fetchColumn())throw new InvalidArgumentException('A category with that name already exists.');$this->records->category($id,$name,$sort);}
+   elseif($action==='delete-category'){if(!$id)throw new InvalidArgumentException('Choose a category.');if((int)$this->repo->query('SELECT COUNT(*) FROM menu_items WHERE category_id=?',[$id])->fetchColumn()>0)throw new InvalidArgumentException('This category still has dishes. Move or archive them, or keep the category and hide its dishes.');$this->records->deleteCategory($id);}
+   elseif($action==='save-item'){$name=trim((string)($data['name']??''));$desc=trim((string)($data['description']??''));$price=(string)($data['price']??'');if($name===''||mb_strlen($name)>100||mb_strlen($desc)>300||!preg_match('/^\d{1,8}(\.\d{1,2})?$/D',$price))throw new InvalidArgumentException('Check item name, description, and non-negative price.');$category=(int)($data['category_id']??0);if(!$this->repo->query('SELECT 1 FROM menu_categories WHERE id=?',[$category])->fetchColumn())throw new InvalidArgumentException('Choose a menu category.');$tags=self::tags((string)($data['tags']??''));$image=self::storeImage($files['image']??null);$remove=isset($data['remove_image']);$old=$id?(string)$this->repo->query('SELECT image_path FROM menu_items WHERE id=?',[$id])->fetchColumn():'';$this->records->item($id,[$category,$name,$desc,$price,isset($data['is_available'])?1:0,isset($data['archived'])?1:0,isset($data['is_featured'])?1:0,$tags],$image,$remove);if($old!==''&&($image!==null||$remove))self::deleteImage($old);}
+   elseif($action==='delete-item'){if(!$id)throw new InvalidArgumentException('Choose a dish.');$row=$this->repo->query('SELECT image_path FROM menu_items WHERE id=?',[$id])->fetch();if(!$row)throw new InvalidArgumentException('That dish no longer exists.');$cleanup=(string)($row['image_path']??'');$this->records->deleteItem($id);}
+   elseif($action==='toggle-item'){if(!$id)throw new InvalidArgumentException('Choose a dish.');if(!$this->repo->query('SELECT 1 FROM menu_items WHERE id=?',[$id])->fetchColumn())throw new InvalidArgumentException('That dish no longer exists.');$this->records->availability($id,(string)($data['available']??'')==='1');}
+   elseif($action==='save-staff-note'){$this->repo->find($id);$notes=trim((string)($data['staff_notes']??''));if(mb_strlen($notes)>2000)throw new InvalidArgumentException('Internal notes must be at most 2000 characters.');$this->repo->staffNotes($id,$notes);$this->repo->audit($id,'internal note updated',null,null);}
+   elseif($action==='save-settings'){$settings=$this->repo->settings();foreach($settings as $key=>$v){if(!array_key_exists($key,$data))continue;$settings[$key]=in_array($key,['slots','review_days'],true)?array_values(array_filter(array_map('trim',explode(',',(string)$data[$key])))):$data[$key];}$settings['cancel_minutes']=(int)$settings['cancellationCutoffHours']*60;(new SettingsRepository($p))->save(BookingPolicy::validate($settings));}
+   else throw new InvalidArgumentException('Unknown management action.');
+   $this->repo->audit(null,$action,null,null,'Record '.$id.' updated.');$p->commit();
+  }catch(Throwable $e){if($p->inTransaction())$p->rollBack();throw $e;}
+  if($cleanup!=='')self::deleteImage($cleanup);
+ }
+
+ private static function tags(string $raw):string{$parts=array_values(array_unique(array_filter(array_map(fn($t)=>mb_strtolower(trim($t)),explode(',',$raw)))));foreach($parts as $t)if(mb_strlen($t)>24||!preg_match('/^[\p{L}\p{N} \-]+$/u',$t))throw new InvalidArgumentException('Tags may only contain letters, numbers, spaces and hyphens (up to 24 characters each).');$joined=implode(',',array_slice($parts,0,5));return $joined;}
+ /** Accepts a JPEG, PNG or WebP of up to 2 MB, verified by content (not by file name), and stores it under a random name. */
+ private static function storeImage(?array $file):?string{
+  if(!$file||($file['error']??UPLOAD_ERR_NO_FILE)===UPLOAD_ERR_NO_FILE)return null;
+  if($file['error']!==UPLOAD_ERR_OK)throw new InvalidArgumentException('The photo could not be uploaded. Try a smaller file.');
+  if($file['size']>2*1024*1024)throw new InvalidArgumentException('Photos must be 2 MB or smaller.');
+  $info=@getimagesize($file['tmp_name']);$types=[IMAGETYPE_JPEG=>'jpg',IMAGETYPE_PNG=>'png',IMAGETYPE_WEBP=>'webp'];
+  if(!$info||!isset($types[$info[2]]))throw new InvalidArgumentException('Please upload a JPEG, PNG or WebP photo.');
+  $dir=public_path('assets/uploads/menu');if(!is_dir($dir)&&!@mkdir($dir,0775,true))throw new InvalidArgumentException('The photo folder is not writable.');
+  $name=bin2hex(random_bytes(12)).'.'.$types[$info[2]];$destination=$dir.'/'.$name;
+  $saved=is_uploaded_file($file['tmp_name'])?move_uploaded_file($file['tmp_name'],$destination):copy($file['tmp_name'],$destination);
+  if(!$saved)throw new InvalidArgumentException('The photo could not be saved.');return 'assets/uploads/menu/'.$name;
+ }
+ private static function deleteImage(string $path):void{if(preg_match('~^assets/uploads/menu/[a-f0-9]{24}\.(?:jpg|png|webp)$~D',$path)){$file=public_path($path);if(is_file($file))@unlink($file);}}
+}

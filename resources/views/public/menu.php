@@ -1,0 +1,5 @@
+<?php pageStart('Our menu'); ?><section class="section"><div class="container"><div class="section-heading"><p class="eyebrow">The menu</p><h1>At our table</h1><p>Browse today's dishes before your visit. Choosing food is never required to reserve; prices are in Philippine pesos.</p></div>
+<?php if(!$menuError&&$items):?><div class="menu-tools"><label class="filter-search" for="menuSearch">Search dishes<input id="menuSearch" type="search" maxlength="60" placeholder="e.g. vegetarian, pasta" autocomplete="off"></label><label class="checkbox"><input type="checkbox" id="menuOnlyAvailable"><span>Hide sold-out dishes</span></label></div><?php endif;
+require view_path('public/partials/menu.php');?>
+<p id="menuNoMatch" class="hint" hidden>No dishes match your search.</p>
+<p style="margin-top:32px"><a class="button" href="reserve.php">Reserve a table <?=icon('arrow')?></a></p></div></section><script src="assets/js/menu.js" defer></script><script src="assets/js/marketing.js" defer></script><?php pageEnd();?>

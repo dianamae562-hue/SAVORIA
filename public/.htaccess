@@ -1,0 +1,9 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule (^|/)\. - [F,END]
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^assets/.+\.(css|js|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|otf|txt)$ - [END,NC]
+RewriteRule ^assets/ - [F,END]
+RewriteRule ^index\.php$ - [END]
+RewriteRule ^ index.php [END]

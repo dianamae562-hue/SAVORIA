@@ -1,0 +1,1 @@
+<?php pageStart('Reserve a table',$customer,'reserve'); ?><div class="page-heading"><p class="eyebrow">Your next visit</p><h1>Reserve a table</h1><p>Choose your visit. We will arrange a suitable table.</p></div><?php require view_path('customer/partials/booking-form.php');pageEnd();

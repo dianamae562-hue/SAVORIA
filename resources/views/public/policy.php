@@ -1,0 +1,1 @@
+<?php pageStart($policyTitle); ?><section class="section"><div class="container"><h1><?=h($policyTitle)?></h1><p>The restaurant's complete policy is awaiting publication. Please contact the restaurant for details before creating an account.</p><a class="text-link" href="index.php">Back to home</a></div></section><?php pageEnd();?>

@@ -1,0 +1,16 @@
+/* Editorial refinements; scoped to the marketing surface. */
+.marketing-site .hero-visual img{height:auto;aspect-ratio:6/5;max-height:560px}
+.marketing-site .marketing-hero{min-height:0;padding-block:64px}
+.marketing-site .about-grid img{aspect-ratio:4/3;max-height:440px}
+.marketing-site .visit-grid{align-items:start}
+.marketing-site .visit-grid img{aspect-ratio:4/3;max-height:440px}
+.marketing-site .step-number{font-size:40px;line-height:52px}
+.marketing-site .faq summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:24px;padding-block:16px;font-weight:500}
+.marketing-site .faq summary::-webkit-details-marker{display:none}
+.marketing-site .faq summary .icon{width:12px;height:12px;color:var(--hint);transition:transform .18s}
+.marketing-site .faq summary[aria-expanded=true] .icon{transform:rotate(180deg)}
+.marketing-site .faq details[open] summary{color:var(--brand)}
+.marketing-site .marketing-footer .brand{display:flex;align-items:start;gap:8px}
+.marketing-site .marketing-footer .brand span{white-space:normal;max-width:24ch;line-height:20px}
+@media(max-width:767px){.marketing-site .marketing-hero{padding-block:48px}.marketing-site .hero-visual img{max-height:400px}.marketing-site .about-grid img{max-height:320px}.marketing-site .visit-grid img{max-height:320px}.marketing-site .marketing-footer .brand span{display:block}}
+@media(prefers-reduced-motion:reduce){.marketing-site .faq summary .icon{transition:none}}

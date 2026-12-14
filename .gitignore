@@ -1,0 +1,7 @@
+/config/database.local.php
+*.log
+.env
+.env.*
+!.env.example
+/storage/
+/public/assets/uploads/
